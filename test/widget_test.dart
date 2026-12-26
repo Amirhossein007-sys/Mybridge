@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:bridge_phone/main.dart';
-import 'package:bridge_phone/models/pairing_config.dart';
-import 'package:bridge_phone/models/sms_message.dart';
-import 'package:bridge_phone/services/app_controller.dart';
-import 'package:bridge_phone/services/crypto_service.dart';
-import 'package:bridge_phone/services/database_service.dart';
-import 'package:bridge_phone/utils/phone_utils.dart';
+import 'package:itell_ios/main.dart';
+import 'package:itell_ios/models/pairing_config.dart';
+import 'package:itell_ios/models/sms_message.dart';
+import 'package:itell_ios/services/app_controller.dart';
+import 'package:itell_ios/services/crypto_service.dart';
+import 'package:itell_ios/services/database_service.dart';
+import 'package:itell_ios/utils/phone_utils.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -114,55 +115,27 @@ void main() {
     expect(msgs.last.status, 'delivered');
   });
 
-  testWidgets('PhoneBridgeApp renders onboarding when role is unset', (tester) async {
+  testWidgets('ItellIosApp renders pairing when a device is not paired', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final controller = AppController(db: DatabaseService(inMemory: true));
-    await tester.pumpWidget(PhoneBridgeApp(controller: controller));
+    await tester.pumpWidget(const ItellIosApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('خوش آمدید به PhoneBridge'), findsOneWidget);
-    expect(find.text('گوشی اندروید (میزبان سیم‌کارت)'), findsOneWidget);
-    expect(find.text('آیفون / گوشی دوم (گیرنده و کنترل)'), findsOneWidget);
+    expect(find.text('iTell iOS'), findsOneWidget);
+    expect(find.text('اسکن QR کد روی اندروید'), findsOneWidget);
   });
 
-  testWidgets('iPhone Remote renders incoming call banner and SMS inbox updates', (tester) async {
-    SharedPreferences.setMockInitialValues({
-      'pb_device_role': 'iosRemote',
-    });
-    final controller = AppController(db: DatabaseService(inMemory: true));
-    await tester.pumpWidget(PhoneBridgeApp(controller: controller));
+  testWidgets('Pairing rejects an invalid code', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const ItellIosApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('PhoneBridge • کنترل آیفون'), findsOneWidget);
-
-    await controller.simulateInboundEvent({
-      'id': 'ev_call_1',
-      'type': 'call_ringing',
-      'callId': 'call_99',
-      'number': '09123334455',
-      'contactName': 'رضا',
-      'timestamp': DateTime.now().millisecondsSinceEpoch,
-    });
+    await tester.enterText(find.byType(TextField), 'invalid-code');
+    await tester.tap(find.text('اتصال با کد'));
     await tester.pump();
 
-    expect(find.text('تماس ورودی روی گوشی اندروید'), findsOneWidget);
-    expect(find.text('رضا'), findsOneWidget);
-
-    await controller.simulateInboundEvent({
-      'id': 'ev_sms_1',
-      'type': 'sms_received',
-      'address': '09123334455',
-      'contactName': 'رضا',
-      'body': 'رسیدم دفتر',
-      'timestamp': DateTime.now().millisecondsSinceEpoch,
-      'isIncoming': true,
-      'status': 'received',
-    });
-    await tester.pump();
-
-    // Switch to SMS tab
-    await tester.tap(find.text('پیامک‌ها'));
-    await tester.pumpAndSettle();
-    expect(find.text('رسیدم دفتر'), findsOneWidget);
+    expect(
+      find.text('کد جفت‌سازی معتبر نیست؛ کد کامل را از برنامه اندروید کپی کنید.'),
+      findsOneWidget,
+    );
   });
 }
